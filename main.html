@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ramana Prāṇāyāma • Gurukulam Sādhana Timer (v3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js");
+    });
+  }
+</script>
+
+
+<style>
+    
+  :root{
+    --bg:#0f172a; --card:#111827aa; --accent:#f97316; --accent-2:#eab308; --muted:#94a3b8; --text:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:Inter,system-ui,Arial; background:radial-gradient(1100px 700px at 15% -10%, #1f2937 0%, var(--bg) 50%, #0b1224 100%); color:var(--text); min-height:100vh; display:flex; flex-direction:column;}
+  header, footer{padding:10px 14px; display:flex; align-items:center; justify-content:space-between;
+    background:linear-gradient(90deg,#0b1224,#111827,#0b1224); border-bottom:1px solid #1f2937;}
+  header h1{font-size:18px; margin:0; font-weight:800; letter-spacing:.3px}
+  .btn{background:var(--accent); color:#111; border:none; padding:8px 12px; border-radius:10px; font-weight:700; cursor:pointer}
+  .btn:hover{background:var(--accent-2)}
+  .btn.secondary{background:#1f2937; color:var(--text)}
+  .btn.danger{background:#ef4444; color:#fff}
+  main{max-width:1180px; margin:18px auto; padding:0 14px; width:100%;}
+  .grid{display:grid; grid-template-columns:1.1fr .9fr; gap:16px}
+  .card{background:var(--card); border:1px solid #1f2937; border-radius:16px; padding:16px; backdrop-filter: blur(4px);}
+  .title{margin:0 0 10px 0; font-size:16px; font-weight:800}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .row > *{flex:1}
+  label{font-size:12px; color:var(--muted); display:block; margin-bottom:6px}
+  input[type="number"], select, input[type="text"]{
+    width:100%; padding:10px 12px; border-radius:12px; border:1px solid #223047; background:#0b1324; color:var(--text); outline:none;
+  }
+  .phase-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px}
+  .phase{background:#0b1324; border:1px solid #223047; border-radius:12px; padding:10px}
+  .phase h4{margin:0 0 6px 0; font-size:12px; color:#cbd5e1; font-weight:700}
+  .progress-wrap{margin-top:8px; background:#0b1324; border:1px solid #223047; height:10px; border-radius:999px; overflow:hidden}
+  .progress{height:100%; width:0%;}
+  .inhale{background:#38bdf8} .hold{background:#f59e0b} .exhale{background:#9ca3af}
+  .kpi{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px}
+  .stat{background:#0b1324; border:1px solid #223047; border-radius:12px; padding:10px}
+  .stat b{display:block; font-size:12px; color:#9ca3af; margin-bottom:4px}
+  .stat span{font-size:18px; font-weight:800}
+  .controls{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px}
+  .disclaimer{font-size:12px; color:#94a3b8; margin-top:8px}
+  .phase-now{font-size:26px; font-weight:800; margin:4px 0 0}
+  .countdown{font-size:50px; font-weight:800; margin:0; line-height:1}
+  .sub{font-size:12px; color:#a3b1c2}
+  .report{white-space:pre-wrap; background:#0b1324; border:1px dashed #334155; padding:10px; border-radius:12px; max-height:220px; overflow:auto}
+  .badge{display:inline-block; padding:4px 8px; border-radius:999px; background:#0d1b34; border:1px solid #1f2d49; font-size:12px}
+  .linkish{color:var(--accent); text-decoration:none}
+  .section{margin-top:14px}
+  .flexrow{display:flex; gap:8px; flex-wrap:wrap}
+  .pill{padding:6px 10px; border:1px solid #223047; background:#081226; border-radius:999px; font-size:12px}
+  @media(max-width:960px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔱 Ramana Prāṇāyāma — Gurukulam Sādhana Timer (v3)</h1>
+  <div>
+    <button class="btn secondary" onclick="goProfile()">Profile</button>
+    <button class="btn" onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<main>
+  <div class="grid">
+    <!-- LEFT: Timer -->
+    <section class="card">
+      <p class="badge">Guidance: Bhagavath Āchārya | Maharshi Ramana Yoga Vidyā Gurukulam</p>
+      <div class="flexrow">
+        <span id="userBadge" class="pill">User: —</span>
+        <span id="approvalBadge" class="pill">Approval: —</span>
+      </div>
+
+      <h3 class="phase-now" id="phaseName">—</h3>
+      <p class="countdown" id="countdown">00</p>
+      <div class="progress-wrap"><div id="progress" class="progress inhale"></div></div>
+
+      <div class="kpi">
+        <div class="stat"><b>Cycle</b><span id="cycle">0</span></div>
+        <div class="stat"><b>Target</b><span id="target">108</span></div>
+        <div class="stat"><b>Total Time</b><span id="totalTime">00:00</span></div>
+        <div class="stat"><b>Started</b><span id="stamp">—</span></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" onclick="startTimer()">Start</button>
+        <button class="btn secondary" onclick="pauseTimer()">Pause</button>
+        <button class="btn danger" onclick="resetTimer()">Reset</button>
+      </div>
+      <p class="disclaimer">Practice under the guidance of a qualified teacher. Respect your limits.</p>
+      <p id="status" class="sub"></p>
+
+      <div class="section">
+        <div class="flexrow">
+          <button class="btn secondary" onclick="copyReport()">Copy Report</button>
+          <button class="btn secondary" onclick="downloadReport()">Download Report (.txt)</button>
+          <button class="btn secondary" onclick="shareSummary()">Share Summary</button>
+        </div>
+        <div style="margin-top:8px">
+          <label>Practice Report</label>
+          <div id="report" class="report">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Settings + Presets -->
+    <aside class="card">
+      <h3 class="title">Sādhana Setup (8 Phases) • Presets & Voice</h3>
+
+      <div class="row" style="margin-bottom:8px">
+        <div>
+          <label>Default Presets</label>
+          <select id="preset" onchange="applyPresetSelect()">
+            <option value="custom">— Custom —</option>
+            <option value="sama4">Sama Vṛtti – Bala (4-4-4-4)</option>
+            <option value="sama6">Sama Vṛtti – Uttama (6-6-6-6)</option>
+            <option value="visama">Viṣama Vṛtti – Guru (4-16-8-0)</option>
+            <option value="nadi">Nāḍi Śodhana – Madhyama (4-16-8-8)</option>
+            <option value="sitali">Śītalī – Prāṇa Śuddhi (6-0-8-0)</option>
+          </select>
+        </div>
+        <div>
+          <label>Cycle Target</label>
+          <input id="cycleTarget" type="number" value="108" min="1" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Ratio Lock (Copy 1–4 → 5–8)</label>
+          <button class="btn secondary" onclick="lockMirror()">Mirror</button>
+        </div>
+        <div>
+          <label>Bell Volume</label>
+          <input id="bellVol" type="range" min="0" max="1" step="0.01" value="0.85">
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:8px">
+        <div>
+          <label>Guided Voice</label>
+          <select id="voiceMode">
+            <option value="off">Off (sounds only)</option>
+            <option value="en">English (Inhale/Hold/Exhale)</option>
+            <option value="sa">Sanskrit (Pūraka/Kumbhaka/Rechaka)</option>
+            <option value="soham">Soham overlay (So / Ham)</option>
+          </select>
+        </div>
+        <div>
+          <label>Phase Tone</label>
+          <select id="toneKind">
+            <option value="bell">Temple bell</option>
+            <option value="beep">Soft beep</option>
+            <option value="gong">Low gong</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="phase-grid" style="margin-top:10px">
+        <div class="phase"><h4>1. Pūraka (Inhale)</h4><input id="p1" type="number" min="0" value="4"></div>
+        <div class="phase"><h4>2. Antar Kumbhaka (Hold)</h4><input id="p2" type="number" min="0" value="16"></div>
+        <div class="phase"><h4>3. Rechaka (Exhale)</h4><input id="p3" type="number" min="0" value="8"></div>
+        <div class="phase"><h4>4. Bāhya Kumbhaka (Hold)</h4><input id="p4" type="number" min="0" value="0"></div>
+        <div class="phase"><h4>5. Re-Inhale</h4><input id="p5" type="number" min="0" value="4"></div>
+        <div class="phase"><h4>6. Re-Hold</h4><input id="p6" type="number" min="0" value="16"></div>
+        <div class="phase"><h4>7. Re-Exhale</h4><input id="p7" type="number" min="0" value="8"></div>
+        <div class="phase"><h4>8. Re-Hold</h4><input id="p8" type="number" min="0" value="0"></div>
+      </div>
+
+      <div class="section">
+        <h4 class="title" style="margin-bottom:6px">Preset Manager (per user)</h4>
+        <div class="row">
+          <input id="presetName" type="text" placeholder="My Nāḍi Śodhana – 4-16-8-8">
+          <button class="btn" onclick="savePreset()">Save Preset</button>
+        </div>
+        <div class="row" style="align-items:flex-end">
+          <div>
+            <label>My Presets</label>
+            <select id="myPresets" onchange="applyMyPreset()">
+              <option value="">— Select —</option>
+            </select>
+          </div>
+          <button class="btn danger" onclick="deleteMyPreset()">Delete</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer>
+  <span>© Ramana Prāṇāyāma • Traditional, serious, and minimalist sādhana tool.</span>
+  <a class="linkish" href="#" onclick="scrollTo(0,0)">Back to top</a>
+</footer>
+
+<script>
+/* ======= AUTH GUARD (match app.js contract) ======= */
+function logout(){ localStorage.removeItem("active_user"); window.location.href="index.html"; }
+function goProfile(){ window.location.href="profile.html"; }
+function activeUser(){ return localStorage.getItem("active_user"); }
+function userKey(u){ return "user_"+u; }
+function histKey(u){ return "hist_"+u; }
+function presetsKey(u){ return "presets_"+u; }
+
+/* ======= UI refs ======= */
+const el = {
+  p1:()=>document.getElementById('p1'), p2:()=>document.getElementById('p2'), p3:()=>document.getElementById('p3'), p4:()=>document.getElementById('p4'),
+  p5:()=>document.getElementById('p5'), p6:()=>document.getElementById('p6'), p7:()=>document.getElementById('p7'), p8:()=>document.getElementById('p8'),
+  targ:()=>document.getElementById('cycleTarget'), preset:()=>document.getElementById('preset'),
+  bellVol:()=>document.getElementById('bellVol'), toneKind:()=>document.getElementById('toneKind'),
+  phaseName:()=>document.getElementById('phaseName'), countdown:()=>document.getElementById('countdown'), progress:()=>document.getElementById('progress'),
+  cycle:()=>document.getElementById('cycle'), target:()=>document.getElementById('target'), totalTime:()=>document.getElementById('totalTime'),
+  stamp:()=>document.getElementById('stamp'), status:()=>document.getElementById('status'), report:()=>document.getElementById('report'),
+  presetName:()=>document.getElementById('presetName'), myPresets:()=>document.getElementById('myPresets'),
+  userBadge:()=>document.getElementById('userBadge'), approvalBadge:()=>document.getElementById('approvalBadge')
+};
+
+/* ======= STATE ======= */
+const names = [
+  "Pūraka (Inhale)","Antar Kumbhaka (Internal Hold)","Rechaka (Exhale)","Bāhya Kumbhaka (External Hold)",
+  "Re-Inhale","Re-Hold","Re-Exhale","Re-Hold"
+];
+const colorClass = i => (i%4===0? 'inhale' : (i%4===1? 'hold' : (i%4===2? 'exhale':'hold')));
+
+let seq = [4,16,8,0,4,16,8,0];
+let idx = 0, remaining = 0, running = false, interval = null;
+let cycles = 0, target = 108, sessionSec = 0, startedAt = null, presetLabel = "Custom";
+
+/* ======= UTIL ======= */
+const pad = n => String(n).padStart(2,'0');
+function fmt(sec){ const m=Math.floor(sec/60), s=sec%60; return pad(m)+":"+pad(s); }
+function nowStamp(){ return (new Date()).toLocaleString(); }
+
+/* ======= AUDIO ======= */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let actx, masterGain;
+function ensureAudio(){ if(!actx){ actx=new AudioCtx(); masterGain=actx.createGain(); masterGain.connect(actx.destination); } }
+function bell(vol=0.85){ ensureAudio();
+  const o1=actx.createOscillator(), g1=actx.createGain();
+  o1.type='sine'; o1.frequency.value=660;
+  g1.gain.setValueAtTime(0.001,actx.currentTime); g1.gain.exponentialRampToValueAtTime(0.6,actx.currentTime+0.01);
+  g1.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+1.3);
+  o1.connect(g1).connect(masterGain); o1.start(); o1.stop(actx.currentTime+1.35);
+  const o2=actx.createOscillator(), g2=actx.createGain();
+  o2.type='sine'; o2.frequency.value=990;
+  g2.gain.setValueAtTime(0.001,actx.currentTime); g2.gain.exponentialRampToValueAtTime(0.35,actx.currentTime+0.01);
+  g2.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+1.0);
+  o2.connect(g2).connect(masterGain); o2.start(); o2.stop(actx.currentTime+1.05);
+}
+function beep(vol=0.6){ ensureAudio(); const o=actx.createOscillator(), g=actx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.value=vol; o.connect(g).connect(masterGain); o.start(); o.stop(actx.currentTime+0.12); }
+function gong(vol=0.7){ ensureAudio(); const o=actx.createOscillator(), g=actx.createGain(); o.type='sine'; o.frequency.value=220;
+  g.gain.setValueAtTime(0.0001,actx.currentTime); g.gain.exponentialRampToValueAtTime(vol,actx.currentTime+0.02);
+  g.gain.exponentialRampToValueAtTime(0.00001,actx.currentTime+1.8);
+  o.connect(g).connect(masterGain); o.start(); o.stop(actx.currentTime+1.85);
+}
+function tone(kind,vol){ if(kind==='beep') return beep(vol); if(kind==='gong') return gong(vol); return bell(vol); }
+
+/* ======= VOICE ======= */
+function speak(text){
+  const mode = document.getElementById('voiceMode').value;
+  if(mode==='off') return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate=0.95; u.pitch=1.0; u.volume=1.0;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function sayPhase(i){
+  const mode = document.getElementById('voiceMode').value; if(mode==='off') return;
+  const sa = ["Pūraka","Antar Kumbhaka","Rechaka","Bāhya Kumbhaka","Pūraka","Antar Kumbhaka","Rechaka","Bāhya Kumbhaka"];
+  const en = ["Inhale","Internal Hold","Exhale","External Hold","Re-Inhale","Re-Hold","Re-Exhale","Re-Hold"];
+  if(mode==='soham'){ if([0,4].includes(i)) speak("So"); if([2,6].includes(i)) speak("Ham"); return; }
+  if(mode==='sa') speak(sa[i]); else speak(en[i]);
+}
+
+/* ======= INPUTS ======= */
+function readInputs(){
+  seq = [el.p1().value,el.p2().value,el.p3().value,el.p4().value,el.p5().value,el.p6().value,el.p7().value,el.p8().value].map(v=>Math.max(0,parseInt(v||0)));
+  target = Math.max(1, parseInt(el.targ().value||108));
+  el.target().textContent = target;
+}
+function setPhaseDisplay(){
+  el.phaseName().textContent = names[idx] + `  (Phase ${idx+1}/8)`;
+  el.countdown().textContent = pad(remaining);
+  const prog = el.progress();
+  prog.className = "progress "+(idx%4===0? 'inhale' : (idx%4===1? 'hold' : (idx%4===2? 'exhale':'hold')));
+  const dur = seq[idx]||0;
+  const done = (dur===0)? 100 : Math.round(((dur-remaining)/Math.max(1,dur))*100);
+  prog.style.width = done + "%";
+}
+
+/* ======= PHASE FLOW ======= */
+function nextPhase(){
+  readInputs();
+  tone(el.toneKind().value, parseFloat(el.bellVol().value||0.85));
+  sayPhase(idx);
+
+  idx = (idx+1) % 8;
+  remaining = seq[idx];
+
+  if(remaining===0){
+    let guard=0; while(remaining===0 && guard<8){ idx=(idx+1)%8; remaining=seq[idx]; guard++; }
+  }
+  if(idx===0){
+    cycles++;
+    el.cycle().textContent = cycles;
+    if(cycles>=target) stopTimer(true);
+  }
+  setPhaseDisplay();
+}
+
+function tick(){
+  sessionSec++;
+  if(!running) return;
+  if(remaining<=0){ nextPhase(); return; }
+  remaining--; setPhaseDisplay();
+}
+
+/* ======= CONTROLS ======= */
+function startTimer(){
+  const user = activeUser(); if(!user){ alert("Please login."); window.location.href="index.html"; return; }
+  if(running) return;
+  // approval gate
+  const rec = localStorage.getItem(userKey(user));
+  const jd = rec? JSON.parse(rec): null;
+  if(!jd || !jd.approved){ alert("Admin approval pending."); return; }
+
+  readInputs();
+  if(!startedAt){ startedAt = new Date(); el.stamp().textContent = nowStamp(); }
+  if(remaining<=0){
+    idx=0; remaining=seq[idx];
+    if(remaining===0){ let s=0; while(remaining===0 && s<8){ idx=(idx+1)%8; remaining=seq[idx]; s++; } }
+    setPhaseDisplay(); tone(el.toneKind().value, parseFloat(el.bellVol().value||0.85)); sayPhase(idx);
+  }
+  running=true;
+  if(!interval) interval=setInterval(()=>{ tick(); el.totalTime().textContent=fmt(sessionSec); },1000);
+  el.status().textContent = "Running…"; ensureAudio();
+}
+
+function pauseTimer(){ running=false; el.status().textContent="Paused."; }
+
+function stopTimer(completed=false){
+  running=false; if(interval){ clearInterval(interval); interval=null; }
+  const report = buildReport(completed);
+  el.report().textContent = report;
+  el.status().textContent = completed ? "Practice complete. Śāntiḥ." : "Session stopped.";
+
+  // Write history for active user
+  const user = activeUser();
+  if (user){
+    const hist = JSON.parse(localStorage.getItem(histKey(user))||"[]");
+    hist.push({
+      startedAt: startedAt? startedAt.getTime(): Date.now(),
+      endedAt: Date.now(),
+      presetName: presetLabel || "Custom",
+      seq: seq.slice(),
+      cycles,
+      target,
+      totalSeconds: sessionSec
+    });
+    localStorage.setItem(histKey(user), JSON.stringify(hist));
+  }
+}
+
+function resetTimer(){
+  stopTimer(false);
+  idx=0; remaining=0; cycles=0; sessionSec=0; startedAt=null;
+  el.cycle().textContent="0"; el.totalTime().textContent="00:00"; el.stamp().textContent="—";
+  el.countdown().textContent="00"; el.phaseName().textContent="—"; el.progress().style.width="0%";
+  el.status().textContent="Reset."; presetLabel="Custom";
+}
+
+/* ======= REPORT / SHARE ======= */
+function buildReport(completed){
+  const presetName = presetLabel || (document.getElementById('preset').selectedOptions[0]?.text || "Custom");
+  const lines = [
+    "Ramana Prāṇāyāma — Practice Report",
+    "____________________________________",
+    `Started:  ${el.stamp().textContent || nowStamp()}`,
+    `Ended:    ${nowStamp()}`,
+    `User:     ${activeUser() || "-"}`,
+    `Preset:   ${presetName}`,
+    `Phases:   [${seq.join(", ")}] (sec)`,
+    `Cycles:   ${cycles} / ${target}`,
+    `Total:    ${fmt(sessionSec)}`,
+    `Result:   ${completed ? "Target completed" : "Stopped before target"}`,
+    ""
+  ];
+  return lines.join("\n");
+}
+function copyReport(){
+  const txt = el.report().textContent || "";
+  if(!txt.trim()){ alert("No report yet."); return; }
+  navigator.clipboard.writeText(txt).then(()=>alert("Report copied."));
+}
+function downloadReport(){
+  const txt = el.report().textContent || "";
+  if(!txt.trim()){ alert("No report yet."); return; }
+  const blob = new Blob([txt], {type:"text/plain"});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download="ramana-pranayama-report.txt"; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function shareSummary(){
+  const txt = el.report().textContent || "";
+  if(!txt.trim()){ alert("No report yet."); return; }
+  if (navigator.share){
+    navigator.share({ title:"Ramana Prāṇāyāma – Session", text: txt });
+  } else {
+    // WhatsApp fallback
+    const wurl = "https://wa.me/?text=" + encodeURIComponent(txt);
+    window.open(wurl, "_blank");
+  }
+}
+
+/* ======= PRESETS (per user) ======= */
+function loadMyPresets(){
+  const user = activeUser(); if(!user) return [];
+  const arr = JSON.parse(localStorage.getItem(presetsKey(user))||"[]");
+  return Array.isArray(arr)? arr : [];
+}
+function saveMyPresets(arr){
+  const user = activeUser(); if(!user) return;
+  localStorage.setItem(presetsKey(user), JSON.stringify(arr||[]));
+}
+function refreshMyPresetsSelect(){
+  const sel = el.myPresets(); if(!sel) return;
+  const arr = loadMyPresets();
+  sel.innerHTML = `<option value="">— Select —</option>` + arr.map((p,i)=>`<option value="${i}">${p.name}</option>`).join("");
+}
+function savePreset(){
+  const name = el.presetName().value.trim();
+  if(!name){ alert("Enter a preset name."); return; }
+  const arr = loadMyPresets();
+  const data = {
+    name,
+    seq: [el.p1().value,el.p2().value,el.p3().value,el.p4().value,el.p5().value,el.p6().value,el.p7().value,el.p8().value].map(v=>Math.max(0,parseInt(v||0))),
+    voice: document.getElementById('voiceMode').value,
+    tone: document.getElementById('toneKind').value,
+    target: parseInt(el.targ().value||108)
+  };
+  arr.push(data); saveMyPresets(arr); refreshMyPresetsSelect(); alert("Preset saved.");
+}
+function applyMyPreset(){
+  const idxSel = el.myPresets().value; if(idxSel==="") return;
+  const arr = loadMyPresets(); const p = arr[parseInt(idxSel)];
+  if(!p) return;
+  [el.p1().value,el.p2().value,el.p3().value,el.p4().value,el.p5().value,el.p6().value,el.p7().value,el.p8().value] = p.seq;
+  document.getElementById('voiceMode').value = p.voice || 'off';
+  document.getElementById('toneKind').value = p.tone || 'bell';
+  el.targ().value = p.target || 108;
+  presetLabel = p.name;
+  readInputs(); setPhaseDisplay();
+}
+function deleteMyPreset(){
+  const sel = el.myPresets(); const v = sel.value; if(v===""){ alert("Pick a preset to delete."); return; }
+  const arr = loadMyPresets(); arr.splice(parseInt(v),1); saveMyPresets(arr); refreshMyPresetsSelect(); sel.value=""; alert("Deleted.");
+}
+
+/* ======= DEFAULT PRESETS ======= */
+function applyDefaultPreset(id){
+  const set14=(a,b,c,d)=>{ el.p1().value=a; el.p2().value=b; el.p3().value=c; el.p4().value=d; lockMirror(); };
+  if(id==='sama4') set14(4,4,4,4);
+  else if(id==='sama6') set14(6,6,6,6);
+  else if(id==='visama') set14(4,16,8,0);
+  else if(id==='nadi') set14(4,16,8,8);
+  else if(id==='sitali') set14(6,0,8,0);
+  else return;
+  presetLabel = document.getElementById('preset').selectedOptions[0]?.text || "Custom";
+  readInputs(); setPhaseDisplay();
+}
+function applyPresetSelect(){
+  const v = el.preset().value;
+  if(v==='custom'){ presetLabel="Custom"; return; }
+  applyDefaultPreset(v);
+}
+function lockMirror(){
+  const v=[el.p1().value,el.p2().value,el.p3().value,el.p4().value];
+  el.p5().value=v[0]; el.p6().value=v[1]; el.p7().value=v[2]; el.p8().value=v[3];
+  readInputs(); setPhaseDisplay();
+}
+
+/* ======= INIT ======= */
+function initUserBadges(){
+  const u = activeUser();
+  el.userBadge().textContent = "User: " + (u || "—");
+  if(!u){ el.approvalBadge().textContent = "Approval: —"; return; }
+  const rec = JSON.parse(localStorage.getItem(userKey(u))||"null");
+  el.approvalBadge().textContent = "Approval: " + (rec && rec.approved ? "Approved" : "Pending");
+}
+(function init(){
+  initUserBadges();
+  el.target().textContent = document.getElementById('cycleTarget').value;
+  readInputs(); setPhaseDisplay();
+  refreshMyPresetsSelect();
+})();
+
+/* ======= EXPOSED FOR BUTTONS ======= */
+window.startTimer=startTimer; window.pauseTimer=pauseTimer; window.resetTimer=resetTimer;
+window.copyReport=copyReport; window.downloadReport=downloadReport; window.shareSummary=shareSummary;
+window.applyPresetSelect=applyPresetSelect; window.lockMirror=lockMirror; window.savePreset=savePreset;
+window.applyMyPreset=applyMyPreset; window.deleteMyPreset=deleteMyPreset;
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js")
+        .catch(console.error);
+    });
+  }
+</script>
+
+</body>
+</html>

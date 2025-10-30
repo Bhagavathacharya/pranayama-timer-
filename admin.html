@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin • Ramana Gurukulam</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js");
+    });
+  }
+</script>
+
+
+<style>
+  :root{ --bg:#0f172a; --card:#111827aa; --muted:#a7b1c2; --accent:#f97316; --accent2:#eab308; }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:Inter,system-ui,Arial; background:#0f172a; color:#e5e7eb;}
+  header{padding:12px 16px; display:flex; justify-content:space-between; align-items:center;
+    background:linear-gradient(90deg, #0b1224, #111827, #0b1224); border-bottom:1px solid #1f2937;}
+  header h1{font-size:18px; margin:0; font-weight:800}
+  .wrap{max-width:1100px; margin:18px auto; padding:0 14px}
+  .card{background:var(--card); border:1px solid #1f2937; border-radius:16px; padding:16px; margin-bottom:14px}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  input, select{background:#0b1324; border:1px solid #223047; color:#e5e7eb; border-radius:10px; padding:10px 12px; outline:none}
+  .btn{background:var(--accent); color:#111; border:none; padding:8px 12px; border-radius:10px; font-weight:700; cursor:pointer}
+  .btn:hover{background:var(--accent2)}
+  .btn.secondary{background:#1f2937; color:#e5e7eb}
+  .btn.danger{background:#ef4444; color:#fff}
+  table{width:100%; border-collapse:collapse; overflow:auto}
+  th, td{border-bottom:1px solid #223047; padding:10px; text-align:left}
+  th{color:#cbd5e1}
+  .badge{display:inline-block; padding:4px 8px; border:1px solid #223047; border-radius:999px; background:#0b1324; font-size:12px}
+  .muted{color:var(--muted); font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔱 Admin • Maharshi Ramana Yoga Vidyā Gurukulam</h1>
+  <div>
+    <button class="btn secondary" onclick="location.href='index.html'">Login</button>
+    <button class="btn secondary" onclick="location.href='main.html'">Timer</button>
+    <button class="btn secondary" onclick="location.href='profile.html'">Profile</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <div class="badge">Private Panel</div>
+      <span class="muted">Protect with a PIN (change constant in this file).</span>
+      <input id="pinInput" type="password" placeholder="Enter Admin PIN">
+      <button class="btn" onclick="unlock()">Unlock</button>
+      <button class="btn secondary" onclick="exportUsers()">Export Users JSON</button>
+      <button class="btn danger" onclick="clearAllUsers()">⚠ Clear ALL Users</button>
+    </div>
+  </div>
+
+  <div class="card" id="pendingCard" style="display:none">
+    <h3>Pending Approvals</h3>
+    <div class="muted">Users who signed up but cannot access until approved.</div>
+    <div style="overflow:auto">
+      <table id="pendingTable">
+        <thead><tr><th>User</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" id="approvedCard" style="display:none">
+    <h3>Approved Users</h3>
+    <div class="muted">These users can access the Timer and Profile pages.</div>
+    <div style="overflow:auto">
+      <table id="approvedTable">
+        <thead><tr><th>User</th><th>Since</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+/** ========= SIMPLE ADMIN PIN (change this) ========= **/
+const ADMIN_PIN = "admin108";  // ← CHANGE ME and keep private
+
+/** ========= STORAGE HELPERS ========= **/
+function userKey(u){ return "user_"+u; }
+function listAllUsers(){
+  const users = [];
+  for (let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if (k && k.startsWith("user_")){
+      try {
+        const u = k.slice(5);
+        const rec = JSON.parse(localStorage.getItem(k) || "null");
+        if (rec) users.push({ username:u, ...rec });
+      } catch(e){}
+    }
+  }
+  // sort by created time (older first)
+  users.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  return users;
+}
+function saveUser(rec){
+  localStorage.setItem(userKey(rec.username), JSON.stringify({
+    pass: rec.pass,
+    approved: !!rec.approved,
+    createdAt: rec.createdAt || Date.now(),
+    displayName: rec.displayName || rec.username
+  }));
+}
+
+/** ========= ADMIN ACTIONS ========= **/
+function approve(username){
+  const k = userKey(username);
+  const raw = localStorage.getItem(k); if(!raw) return;
+  const rec = JSON.parse(raw); rec.approved = true; localStorage.setItem(k, JSON.stringify(rec));
+  render();
+}
+function revoke(username){
+  const k = userKey(username);
+  const raw = localStorage.getItem(k); if(!raw) return;
+  const rec = JSON.parse(raw); rec.approved = false; localStorage.setItem(k, JSON.stringify(rec));
+  render();
+}
+function delUser(username){
+  if(!confirm("Delete user '"+username+"' ? This will NOT delete their practice history.")) return;
+  localStorage.removeItem(userKey(username));
+  render();
+}
+function resetPassword(username){
+  const np = prompt("Enter NEW password for "+username+" (must include A-Z, number, special):");
+  if(!np) return;
+  const rule = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*]).{6,}$/;
+  if(!rule.test(np)){ alert("Does not meet complexity."); return; }
+  const k = userKey(username), raw = localStorage.getItem(k); if(!raw) return;
+  const rec = JSON.parse(raw); rec.pass = np; localStorage.setItem(k, JSON.stringify(rec));
+  alert("Password updated.");
+}
+
+/** ========= NOTIFICATIONS ========= **/
+function notifyWhatsApp(username, approved){
+  const phone = prompt("WhatsApp number for "+username+" (with country code, e.g., 91XXXXXXXXXX):");
+  if(!phone) return;
+  const text = approved
+    ? `Om. Your access to Ramana Prāṇāyāma is APPROVED. You may now login and practice. — Gurukulam`
+    : `Om. Your signup for Ramana Prāṇāyāma is received and PENDING approval. Please wait. — Gurukulam`;
+  window.open(`https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(text)}`, "_blank");
+}
+function notifyEmail(username, approved){
+  const email = prompt("Email for "+username+":");
+  if(!email) return;
+  const subject = approved ? "Access Approved — Ramana Prāṇāyāma" : "Signup Received — Pending Approval";
+  const body = approved
+    ? `Om.\n\nYour access is APPROVED.\nYou may now login at the Gurukulam portal and begin practice.\n\nRamana Prāṇāyāma — Maharshi Ramana Yoga Vidyā Gurukulam`
+    : `Om.\n\nYour signup was received. Approval is pending.\nWe will notify you once enabled.\n\nRamana Prāṇāyāma — Maharshi Ramana Yoga Vidyā Gurukulam`;
+  window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** ========= EXPORT / CLEAR ========= **/
+function exportUsers(){
+  const users = listAllUsers();
+  const blob = new Blob([JSON.stringify(users,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "gurukulam_users_backup.json";
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function clearAllUsers(){
+  if(!confirm("⚠ This will remove ALL user accounts (NOT history). Continue?")) return;
+  const keys = [];
+  for (let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if (k && k.startsWith("user_")) keys.push(k);
+  }
+  keys.forEach(k=>localStorage.removeItem(k));
+  render();
+}
+
+/** ========= RENDER ========= **/
+let unlocked = false;
+function unlock(){
+  const pin = document.getElementById('pinInput').value || "";
+  if(pin === ADMIN_PIN){
+    unlocked = true;
+    render();
+  } else {
+    alert("Wrong PIN.");
+  }
+}
+function render(){
+  if(!unlocked){
+    document.getElementById('pendingCard').style.display="none";
+    document.getElementById('approvedCard').style.display="none";
+    return;
+  }
+  const users = listAllUsers();
+  const pend = users.filter(u=>!u.approved);
+  const appr = users.filter(u=>u.approved);
+
+  // Pending
+  const pt = document.querySelector("#pendingTable tbody");
+  pt.innerHTML = pend.map(u=>`
+    <tr>
+      <td><b>${u.username}</b><div class="muted">${u.displayName||""}</div></td>
+      <td>${u.createdAt ? new Date(u.createdAt).toLocaleString() : "-"}</td>
+      <td>
+        <button class="btn" onclick="approve('${u.username}')">Approve</button>
+        <button class="btn secondary" onclick="notifyWhatsApp('${u.username}', false)">WA Notify</button>
+        <button class="btn secondary" onclick="notifyEmail('${u.username}', false)">Email</button>
+        <button class="btn danger" onclick="delUser('${u.username}')">Delete</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="3">No pending users.</td></tr>`;
+
+  // Approved
+  const at = document.querySelector("#approvedTable tbody");
+  at.innerHTML = appr.map(u=>`
+    <tr>
+      <td><b>${u.username}</b><div class="muted">${u.displayName||""}</div></td>
+      <td>${u.createdAt ? new Date(u.createdAt).toLocaleString() : "-"}</td>
+      <td>
+        <button class="btn secondary" onclick="resetPassword('${u.username}')">Reset Pass</button>
+        <button class="btn secondary" onclick="notifyWhatsApp('${u.username}', true)">WA Notify</button>
+        <button class="btn secondary" onclick="notifyEmail('${u.username}', true)">Email</button>
+        <button class="btn" onclick="revoke('${u.username}')">Revoke</button>
+        <button class="btn danger" onclick="delUser('${u.username}')">Delete</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="3">No approved users.</td></tr>`;
+
+  document.getElementById('pendingCard').style.display="block";
+  document.getElementById('approvedCard').style.display="block";
+}
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js")
+        .catch(console.error);
+    });
+  }
+</script>
+
+</body>
+</html>
